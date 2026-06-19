@@ -13,7 +13,6 @@ export async function GET(request: Request) {
 
   const supabase = await createServiceClient()
 
-  // Fetch unread emails from talent@socialbeat.in
   let emails: Awaited<ReturnType<typeof fetchUnreadEmails>> = []
   try {
     emails = await fetchUnreadEmails()
