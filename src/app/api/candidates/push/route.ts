@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     } else {
       const { data: created, error } = await supabase
         .from('candidates')
-        .insert({ name, linkedin_url, source: source ?? 'linkedin', tags: headline ? [headline] : [], notes: note || null })
+        .insert({ name, linkedin_url, source: 'linkedin', tags: headline ? [headline] : [], notes: note || null })
         .select('id').single()
       if (error) return json({ error: error.message }, 500)
       candidateId = created.id
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
   } else {
     const { data: created, error } = await supabase
       .from('candidates')
-      .insert({ name, source: source ?? 'linkedin', notes: note || null })
+      .insert({ name, source: 'linkedin', notes: note || null })
       .select('id').single()
     if (error) return json({ error: error.message }, 500)
     candidateId = created.id
