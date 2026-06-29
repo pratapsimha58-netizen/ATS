@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json()
-  const { name, headline, linkedin_url, job_id, stage, note, source } = body
+  const { name, headline, linkedin_url, job_id, stage, note, email, phone } = body
 
   if (!name || !job_id) return json({ error: 'name and job_id are required' }, 400)
 
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     } else {
       const { data: created, error } = await supabase
         .from('candidates')
-        .insert({ name, linkedin_url, source: 'linkedin', tags: headline ? [headline] : [], notes: note || null })
+        .insert({ name, linkedin_url, email: email || null, phone: phone || null, source: 'linkedin', tags: headline ? [headline] : [], notes: note || null })
         .select('id').single()
       if (error) return json({ error: error.message }, 500)
       candidateId = created.id
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
   } else {
     const { data: created, error } = await supabase
       .from('candidates')
-      .insert({ name, source: 'linkedin', notes: note || null })
+      .insert({ name, email: email || null, phone: phone || null, source: 'linkedin', notes: note || null })
       .select('id').single()
     if (error) return json({ error: error.message }, 500)
     candidateId = created.id
