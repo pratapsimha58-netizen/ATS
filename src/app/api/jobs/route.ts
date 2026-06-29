@@ -18,12 +18,12 @@ export async function GET(request: Request) {
 
   const supabase = isExtension ? await createServiceClient() : await createClient()
 
-  if (!isExtension) {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: CORS })
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!isExtension && !user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: CORS })
   }
 
-  const { data: { user } } = await supabase.auth.getUser()
   const { data: profile } = user
     ? await supabase.from('users').select('role').eq('id', user.id).single()
     : { data: null }
