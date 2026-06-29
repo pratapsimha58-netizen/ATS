@@ -2,10 +2,13 @@
 
 import { createClient } from '@/lib/supabase/client'
 import { useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 
 type Mode = 'choose' | 'magic_link' | 'magic_sent'
 
 export default function LoginPage() {
+  const searchParams = useSearchParams()
+  const urlError = searchParams.get('error')
   const [mode, setMode] = useState<Mode>('choose')
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
@@ -46,6 +49,12 @@ export default function LoginPage() {
           <h1 className="text-2xl font-bold text-white">SocialBeat ATS</h1>
           <p className="text-gray-400 mt-1 text-sm">Applicant Tracking System</p>
         </div>
+
+        {urlError === 'unauthorized' && (
+          <div className="mb-4 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3 text-sm text-red-400 text-center">
+            Your account hasn&apos;t been added yet. Contact your admin to get access.
+          </div>
+        )}
 
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8">
           {mode === 'magic_sent' ? (
