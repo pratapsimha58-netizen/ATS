@@ -92,7 +92,7 @@ export async function POST(request: Request) {
     application_id: app.id, job_id,
     actor_id: actorId === 'extension' ? null : actorId,
     action: 'candidate_pushed_from_linkedin',
-    payload: { name, linkedin_url, source },
+    payload: { name, linkedin_url },
   })
 
   return json({ ok: true, application_id: app.id, candidate_id: candidateId })
