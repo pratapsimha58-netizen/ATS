@@ -50,6 +50,13 @@ export async function POST(request: Request) {
 
     if (existing) {
       candidateId = existing.id
+      // Patch any contact fields that were missing on the original push
+      const patch: Record<string, string> = {}
+      if (email) patch.email = email
+      if (phone) patch.phone = phone
+      if (Object.keys(patch).length) {
+        await supabase.from('candidates').update(patch).eq('id', candidateId)
+      }
     } else {
       const { data: created, error } = await supabase
         .from('candidates')
