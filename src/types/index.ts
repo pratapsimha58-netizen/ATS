@@ -54,6 +54,7 @@ export interface Job {
   linkedin_job_url?: string
   hiring_manager_id?: string
   recruiter_id?: string
+  second_recruiter_id?: string | null
   pipeline_stages: string[]
   panel_emails: string[]
   rounds: Round[]
@@ -88,7 +89,10 @@ export interface Application {
   job_id: string
   stage: PipelineStage
   status: ApplicationStatus
-  rejection_reason?: string
+  rejection_reason?: string | null
+  rejected_from_stage?: string | null
+  rejected_from_name?: string | null
+  rejected_at?: string | null
   applied_at: string
   stage_updated_at: string
   created_at: string
@@ -112,6 +116,9 @@ export interface Interview {
   location?: string
   notes?: string
   status: InterviewStatus
+  round_id?: string | null
+  round_name?: string | null
+  interviewer_emails?: string[]
   created_by?: string
   created_at: string
   updated_at: string

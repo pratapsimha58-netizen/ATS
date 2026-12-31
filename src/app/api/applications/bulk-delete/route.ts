@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 
 const MESSAGE = 'At least one of these candidates has an offer, so nobody was removed. Move them to Rejected instead.'
+const KEEP_FEEDBACK = 'At least one of these candidates has interview feedback, so nobody was removed. Move them to Rejected instead.'
 
 export async function POST(request: Request) {
   const supabase = await createClient()
@@ -22,6 +23,10 @@ export async function POST(request: Request) {
   if (offers.length) {
     return NextResponse.json({ error: MESSAGE }, { status: 409 })
   }
+  // The database refuses this too, including feedback this person can't see
+  const { data: feedback, error: feedbackError } = await supabase.from('feedback').select('id').in('application_id', ids).limit(1)
+  if (feedbackError) return NextResponse.json({ error: 'Could not check for feedback. Try again.' }, { status: 500 })
+  if (feedback.length) return NextResponse.json({ error: KEEP_FEEDBACK }, { status: 409 })
 
   const { error } = await supabase.from('applications').delete().in('id', ids)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })

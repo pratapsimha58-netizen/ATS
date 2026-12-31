@@ -24,10 +24,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: CORS })
   }
 
-  const { data: profile } = user
-    ? await supabase.from('users').select('role').eq('id', user.id).single()
-    : { data: null }
-
   const { searchParams } = new URL(request.url)
   const statusFilter = searchParams.get('status')
 
@@ -37,7 +33,6 @@ export async function GET(request: Request) {
     .order('created_at', { ascending: false })
 
   if (statusFilter) query.eq('status', statusFilter)
-  if (profile?.role === 'recruiter' && user) query.eq('recruiter_id', user.id)
 
   const { data, error } = await query
   if (error) return NextResponse.json({ error: error.message }, { status: 500, headers: CORS })
@@ -54,6 +49,10 @@ export async function POST(request: Request) {
   // Coerce empty strings to null for UUID FK columns
   if (body.recruiter_id === '') body.recruiter_id = null
   if (body.hiring_manager_id === '') body.hiring_manager_id = null
+
+  // Recruiters only see jobs they are on, so a job they create is theirs.
+  const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single()
+  if (profile?.role === 'recruiter') body.recruiter_id = user.id
 
   const { data, error } = await supabase
     .from('jobs')

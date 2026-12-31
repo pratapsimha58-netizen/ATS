@@ -28,6 +28,8 @@ interface Props {
 export default function UsersClient({ users: initial, currentUserId }: Props) {
   const router = useRouter()
   const [users, setUsers] = useState(initial)
+  const [seen, setSeen] = useState(initial)
+  if (seen !== initial) { setSeen(initial); setUsers(initial) } // show someone just added
   const [showInvite, setShowInvite] = useState(false)
   const [inviteForm, setInviteForm] = useState({ email: '', role: 'recruiter' as UserRole })
   const [inviting, setInviting] = useState(false)
@@ -50,7 +52,7 @@ export default function UsersClient({ users: initial, currentUserId }: Props) {
       router.refresh()
     } else {
       const data = await res.json()
-      setError(data.error ?? 'Invite failed')
+      setError(data.error ?? 'They could not be added.')
     }
     setInviting(false)
   }
@@ -81,7 +83,7 @@ export default function UsersClient({ users: initial, currentUserId }: Props) {
           <p className="text-gray-400 text-sm mt-0.5">{users.length} members</p>
         </div>
         <Button onClick={() => setShowInvite(true)}>
-          <UserPlus size={16} /> Invite Member
+          <UserPlus size={16} /> Add Member
         </Button>
       </div>
 
@@ -136,7 +138,7 @@ export default function UsersClient({ users: initial, currentUserId }: Props) {
         </div>
       </Card>
 
-      <Modal open={showInvite} onClose={() => setShowInvite(false)} title="Invite Team Member" size="sm">
+      <Modal open={showInvite} onClose={() => setShowInvite(false)} title="Add Team Member" size="sm">
         <div className="p-6 space-y-4">
           {error && <p className="text-sm text-red-400 bg-red-500/10 px-3 py-2 rounded-lg">{error}</p>}
           <Input
@@ -159,10 +161,14 @@ export default function UsersClient({ users: initial, currentUserId }: Props) {
               { value: 'observer', label: 'Observer' },
             ]}
           />
+          <p className="text-xs text-gray-500">
+            No email is sent. Ask them to open this site and sign in with Google using this address.
+            Recruiters and hiring managers see only the jobs they are set on.
+          </p>
         </div>
         <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-800">
           <Button variant="secondary" onClick={() => setShowInvite(false)}>Cancel</Button>
-          <Button onClick={inviteUser} loading={inviting}>Send Invite</Button>
+          <Button onClick={inviteUser} loading={inviting}>Give access</Button>
         </div>
       </Modal>
     </div>

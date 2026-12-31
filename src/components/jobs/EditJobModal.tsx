@@ -99,6 +99,7 @@ export default function EditJobModal({ job, allUsers, onClose, onSaved }: Props)
     status: (job.status ?? 'active') as JobStatus,
     hiring_manager_id: (job.hiring_manager as unknown as { id: string } | null)?.id ?? (job.hiring_manager_id ?? ''),
     recruiter_id: (job.recruiter as unknown as { id: string } | null)?.id ?? (job.recruiter_id ?? ''),
+    second_recruiter_id: job.second_recruiter_id ?? '',
     description: job.description ?? '',
     requirements: job.requirements ?? '',
   })
@@ -117,6 +118,7 @@ export default function EditJobModal({ job, allUsers, onClose, onSaved }: Props)
         salary_max: form.salary_max ? Number(form.salary_max) : null,
         hiring_manager_id: form.hiring_manager_id || null,
         recruiter_id: form.recruiter_id || null,
+        second_recruiter_id: form.second_recruiter_id || null,
         panel_emails: panelEmails,
         rounds,
         assignment_links: assignmentLinks.filter((l) => l.name.trim() && l.url.trim()),
@@ -184,6 +186,13 @@ export default function EditJobModal({ job, allUsers, onClose, onSaved }: Props)
             onChange={(e) => setForm({ ...form, recruiter_id: e.target.value })}
             placeholder="Select recruiter"
             options={recruiters.map((u) => ({ value: u.id, label: u.name }))}
+          />
+          <Select
+            label="Second Recruiter (optional)"
+            value={form.second_recruiter_id}
+            onChange={(e) => setForm({ ...form, second_recruiter_id: e.target.value })}
+            placeholder="None"
+            options={recruiters.filter((u) => u.id !== form.recruiter_id).map((u) => ({ value: u.id, label: u.name }))}
           />
         </div>
 

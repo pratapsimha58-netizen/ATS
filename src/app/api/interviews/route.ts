@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { sendInterviewInvite } from '@/lib/email'
+import { roundFor } from '@/lib/feedback'
 
 export async function GET() {
   const supabase = await createClient()
@@ -58,7 +59,8 @@ export async function POST(request: Request) {
   if (!app) return NextResponse.json({ error: 'Application not found' }, { status: 404 })
 
   const candidate = app.candidate as { name: string; email?: string }
-  const job = app.job as { id: string; title: string; rounds?: { id: string }[] }
+  const job = app.job as { id: string; title: string; rounds?: { id: string; type: string; name: string }[] }
+  const round = (job.rounds ?? []).find((r) => r.id === interviewData.round_id && r.type === 'interview') ?? roundFor(app.stage, job.rounds ?? [])
 
   // Build full attendee list: candidate + selected panel emails (dedup)
   const panelEmails: string[] = Array.isArray(attendee_emails) ? attendee_emails : []
@@ -75,6 +77,9 @@ export async function POST(request: Request) {
       application_id,
       created_by: user.id,
       attendee_emails: allEmails,
+      interviewer_emails: panelEmails.map((e) => e.toLowerCase()),
+      round_id: round?.id ?? null,
+      round_name: round?.name ?? null,
     })
     .select()
     .single()

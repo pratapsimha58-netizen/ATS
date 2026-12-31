@@ -5,11 +5,10 @@ import { Briefcase, Users, Calendar, Bell, TrendingUp, Clock } from 'lucide-reac
 import Link from 'next/link'
 import { formatDate, timeAgo } from '@/lib/utils'
 
-async function getDashboardStats(userId: string, role: string) {
+async function getDashboardStats(role: string) {
   const supabase = await createClient()
 
   const jobQuery = supabase.from('jobs').select('id, title, status, created_at, department', { count: 'exact' })
-  if (role === 'recruiter') jobQuery.eq('recruiter_id', userId)
 
   const [
     { count: jobCount, data: recentJobs },
@@ -36,7 +35,7 @@ export default async function DashboardPage() {
   const { data: profile } = await supabase.from('users').select('*').eq('id', user!.id).single()
 
   const { jobCount, recentJobs, applicationCount, interviewCount, actionCount } =
-    await getDashboardStats(user!.id, profile.role)
+    await getDashboardStats(profile.role)
 
   const stats = [
     {

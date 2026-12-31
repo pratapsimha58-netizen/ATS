@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 
 const MESSAGE = 'This candidate has an offer, so they can’t be removed. Move them to Rejected instead.'
+const KEEP_FEEDBACK = 'This candidate has interview feedback, so they can’t be removed. Move them to Rejected instead.'
 
 export async function DELETE(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -20,6 +21,10 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ id: str
   if (offers.length) {
     return NextResponse.json({ error: MESSAGE }, { status: 409 })
   }
+  // The database refuses this too, including feedback this person can't see
+  const { data: feedback, error: feedbackError } = await supabase.from('feedback').select('id').eq('application_id', id).limit(1)
+  if (feedbackError) return NextResponse.json({ error: 'Could not check for feedback. Try again.' }, { status: 500 })
+  if (feedback.length) return NextResponse.json({ error: KEEP_FEEDBACK }, { status: 409 })
 
   const { data: app } = await supabase.from('applications').select('job_id, candidate_id').eq('id', id).single()
 

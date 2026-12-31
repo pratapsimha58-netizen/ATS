@@ -3,8 +3,10 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ChevronLeft, Mail, Phone, ExternalLink, Briefcase, GraduationCap, Zap, FileText, MapPin, Video, MapPinned } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { PIPELINE_STAGES } from '@/types'
+import { PIPELINE_STAGES, VERDICT_LABELS, VERDICT_COLORS } from '@/types'
 import { formatDate } from '@/lib/utils'
+import { feedbackDue, feedbackFileName, inIndia, type FeedbackRecord, type InterviewLite } from '@/lib/feedback'
+import FeedbackRequest from '@/components/interviews/FeedbackRequest'
 import GooglePanel from '@/components/candidates/GooglePanel'
 import RescheduleButton from '@/components/interviews/RescheduleButton'
 
@@ -27,7 +29,7 @@ export default async function CandidateProfilePage({
 
   const { data: app } = await supabase
     .from('applications')
-    .select('*, candidate:candidates(*), job:jobs(id,title,department), interviews(*, interview_interviewers(user:users(id,name)))')
+    .select('*, candidate:candidates(*), job:jobs(id,title,department,rounds), interviews(*, feedback(is_submitted, by:users!feedback_submitted_by_fkey(email)))')
     .eq('id', appId)
     .single()
 
@@ -47,6 +49,15 @@ export default async function CandidateProfilePage({
     linkedin_profile?: ParsedProfile
     notes?: string
   }
+
+  // Every round's feedback for this person, from this role and any earlier one
+  const { data: history, error: historyError } = await supabase.rpc('candidate_feedback', { cand: c.id })
+  if (historyError) console.error('[feedback]', historyError.message)
+  const feedback = (history ?? []) as FeedbackRecord[]
+  const canChase = ['admin', 'recruiter'].includes(profile?.role ?? '')
+  const interviewRows = ((app.interviews ?? []) as (Omit<InterviewLite, 'feedback'> & { feedback: { is_submitted: boolean; by: { email: string } | null }[] })[])
+    .map((iv) => ({ ...iv, application: { status: app.status }, feedback: iv.feedback.map((f) => ({ is_submitted: f.is_submitted, email: f.by?.email ?? null })) }))
+  const due = new Map(feedbackDue(interviewRows, new Date()).map((iv) => [iv.id, iv.waitingOn]))
 
   const parsed: ParsedProfile = c.linkedin_profile ?? {}
   const experience = parsed.experience ?? []
@@ -81,7 +92,13 @@ export default async function CandidateProfilePage({
             </div>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <Badge variant="info">{stageMeta?.label ?? app.stage}</Badge>
+            <Badge variant="info">{stageMeta?.label ?? (app.job?.rounds as { id: string; name: string }[] | undefined)?.find((r) => r.id === app.stage)?.name ?? app.stage}</Badge>
+            {app.stage === 'rejected' && (
+              <span className="text-xs text-gray-400 text-right">
+                From {app.rejected_from_name ?? 'a round that was not recorded'}{app.rejected_at ? `, ${inIndia(app.rejected_at)}` : ''}
+                {app.rejection_reason && <span className="block text-gray-500">{app.rejection_reason}</span>}
+              </span>
+            )}
             <span className="text-xs text-gray-600">Applied {formatDate(app.applied_at)}</span>
             {canOffer && (
               <Link href={`/offers/new?application=${app.id}`} className="px-3 py-1.5 rounded-lg text-sm font-medium text-white bg-[var(--accent)] hover:bg-[var(--accent-hover)]">
@@ -118,6 +135,29 @@ export default async function CandidateProfilePage({
 
       <div className="space-y-4">
         <GooglePanel applicationId={app.id} />
+
+        {(feedback.length > 0 || historyError) && (
+          <Section title="Feedback" icon={<FileText size={14} />}>
+            {historyError && <p className="text-sm text-red-400">Feedback could not be loaded. Reload the page.</p>}
+            <ul className="space-y-3">
+              {feedback.map((f) => (
+                <li key={f.id} className="py-2 border-b border-gray-800 last:border-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <a href={`/api/candidates/${c.id}/feedback/${f.id}`} className="text-sm font-medium text-gray-200 hover:text-indigo-400 break-all" title="Download">
+                      {feedbackFileName(f)}
+                    </a>
+                    {f.verdict && <span className={`text-xs font-semibold whitespace-nowrap ${VERDICT_COLORS[f.verdict]}`}>{VERDICT_LABELS[f.verdict]}</span>}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {f.application_id !== app.id && <span className="text-amber-400">Earlier role: </span>}
+                    {[f.job_title, f.job_location].filter(Boolean).join(', ')} · received {inIndia(f.submitted_at)}
+                  </p>
+                  {f.notes && <p className="text-xs text-gray-400 mt-1 whitespace-pre-line">{f.notes}</p>}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
 
         {parsed.summary && (
           <Section title="Summary">
@@ -177,12 +217,13 @@ export default async function CandidateProfilePage({
                 meet_link?: string
                 location?: string
                 notes?: string
+                round_name?: string | null
               }[]).map((iv) => (
                 <div key={iv.id} className="py-2 border-b border-gray-800 last:border-0">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-200">{iv.title ?? iv.type}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{formatDate(iv.scheduled_at)} · {iv.duration_min} min</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{iv.round_name ? `${iv.round_name} · ` : ''}{inIndia(iv.scheduled_at)} · {iv.duration_min} min</p>
                       {iv.meet_link && (
                         <a href={iv.meet_link} target="_blank" rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-xs text-[var(--accent-text)] hover:underline mt-1">
@@ -202,6 +243,12 @@ export default async function CandidateProfilePage({
                       <RescheduleButton interview={iv} />
                     </div>
                   </div>
+                  {due.has(iv.id) && (
+                    <FeedbackRequest interviewId={iv.id} round={iv.round_name ?? null} job={app.job?.title ?? 'interview'} at={iv.scheduled_at} waitingOn={due.get(iv.id)!} canChase={canChase} />
+                  )}
+                  {iv.status !== 'cancelled' && (
+                    <Link href={`/interviews/${iv.id}/feedback`} className="inline-block mt-1.5 text-xs text-[var(--accent-text)] hover:underline">Feedback form</Link>
+                  )}
                   {iv.notes && <p className="text-xs text-gray-600 mt-1.5 italic">{iv.notes}</p>}
                 </div>
               ))}

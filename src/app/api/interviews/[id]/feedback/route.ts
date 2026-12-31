@@ -11,7 +11,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { data: interview } = await supabase
     .from('interviews')
-    .select('application_id')
+    .select('application_id, round_name')
     .eq('id', id)
     .single()
 
@@ -26,8 +26,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       scorecard: body.scorecard,
       overall_verdict: body.overall_verdict,
       notes: body.notes,
-      is_submitted: true,
-      submitted_at: new Date().toISOString(),
+      is_submitted: true, // the database stamps the arrival time
     }, { onConflict: 'interview_id,submitted_by' })
     .select()
     .single()
@@ -38,7 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     application_id: interview.application_id,
     actor_id: user.id,
     action: 'feedback_submitted',
-    payload: { interview_id: id, verdict: body.overall_verdict },
+    payload: { interview_id: id, verdict: body.overall_verdict, round: interview.round_name },
   })
 
   return NextResponse.json(data)

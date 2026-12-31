@@ -80,14 +80,18 @@ export function roundReached(meetings: Meeting[], rounds: RoundLite[]): RoundLit
   return interviews[Math.min(n, interviews.length) - 1]
 }
 
+/** Which round one meeting was, given everything up to it. */
+export const roundOf = (m: Meeting, all: Meeting[], rounds: RoundLite[]) =>
+  roundReached(all.filter((x) => x.key === m.key || Date.parse(x.start) < Date.parse(m.start)), rounds)
+
 export function cvFrom(meetings: Meeting[]): string | null {
   const files = [...meetings].sort((a, b) => b.start.localeCompare(a.start)).flatMap((m) => m.files)
   return (files.find((f) => /resume|\bcv\b|_cv/i.test(f.name)) ?? files.find((f) => !isAssignment(f.name)))?.url ?? null
 }
 
-export interface Invite extends Meeting { email: string; name: string }
+export interface Invite extends Meeting { email: string; name: string; interviewers?: string[] }
 export interface KnownApp { id: string; email: string; stage: string; job: JobLite & { rounds: RoundLite[] } }
-export interface KnownInterview { id: string; key: string; start: string; status: string; applicationId: string }
+export interface KnownInterview { id: string; key: string; start: string; status: string; applicationId: string; title?: string; held?: boolean; roundId?: string | null; interviewers?: string[] }
 type FullJob = JobLite & { rounds: RoundLite[] }
 
 /** Works out what the invites change. Only ever moves people forward, and never touches offers, hires or rejections. */
@@ -98,10 +102,11 @@ export function planSync(invites: Invite[], cancelled: string[], jobs: FullJob[]
 
   const plan = {
     create: [] as { email: string; name: string; jobId: string; stage: string; meetings: Invite[] }[],
-    addInterviews: [] as { applicationId: string; meeting: Invite }[],
+    addInterviews: [] as { applicationId: string; meeting: Invite; round: RoundLite | null }[],
     reschedule: [] as { id: string; start: string }[],
     cancel: known.filter((k) => k.status === 'scheduled' && cancelled.includes(k.key)).map((k) => k.id),
     move: [] as { applicationId: string; from: string; to: string; at: string }[],
+    fill: [] as { id: string; round?: RoundLite; interviewers?: string[] }[],
     unsure: [] as { email: string; name: string; title: string; start: string }[],
   }
   for (const [email, list] of people) {
@@ -117,13 +122,26 @@ export function planSync(invites: Invite[], cancelled: string[], jobs: FullJob[]
     }
     const match = matchJob(last.title, jobs)
     const app = mine.find((a) => a.job.id === match?.id) ?? mine[0]
+    // Earlier interviews that are outside the calendar window still count towards the round.
+    const keys = new Set(meetings.map((m) => m.key))
+    const all: Meeting[] = [
+      ...known.filter((k) => k.applicationId === app.id && !keys.has(k.key) && k.status !== 'cancelled')
+        .map((k) => ({ key: k.key, title: k.title ?? '', start: k.start, held: !!k.held, files: [] })),
+      ...meetings,
+    ].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
     for (const m of meetings) {
       const k = byKey.get(m.key)
-      if (!k) plan.addInterviews.push({ applicationId: app.id, meeting: m })
+      const round = roundOf(m, all, app.job.rounds)
+      if (k) {
+        const interviewers = m.interviewers && m.interviewers.join() !== (k.interviewers ?? []).join() ? m.interviewers : undefined
+        const missing = !k.roundId && round ? round : undefined
+        if (interviewers || missing) plan.fill.push({ id: k.id, round: missing, interviewers })
+      }
+      if (!k) plan.addInterviews.push({ applicationId: app.id, meeting: m, round })
       else if (Date.parse(k.start) !== Date.parse(m.start)) plan.reschedule.push({ id: k.id, start: m.start })
     }
     const order = ['applied', ...app.job.rounds.map((r) => r.id)]
-    const to = roundReached(meetings, app.job.rounds)
+    const to = roundReached(all, app.job.rounds)
     const isNew = meetings.some((m) => !byKey.has(m.key))
     // Only a new invite moves someone, so a recruiter's own correction is not undone.
     if (isNew && to && order.includes(app.stage) && order.indexOf(to.id) > order.indexOf(app.stage))

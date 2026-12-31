@@ -5,10 +5,12 @@ import { Job, Application, User, PipelineStage, PIPELINE_STAGES, Round } from '@
 import { Button } from '@/components/ui/button'
 import { cn, getInitials, timeAgo } from '@/lib/utils'
 import { Plus, ExternalLink, Calendar, MessageSquare, Trash2, Settings, ChevronLeft, ClipboardList, ChevronRight, ChevronDown } from 'lucide-react'
+import { feedbackDue, type InterviewLite } from '@/lib/feedback'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import AddCandidateModal from '@/components/candidates/AddCandidateModal'
 import ScheduleInterviewModal from '@/components/interviews/ScheduleInterviewModal'
+import RejectModal from '@/components/jobs/RejectModal'
 import EditJobModal from '@/components/jobs/EditJobModal'
 import OfferButton from '@/components/offers/OfferButton'
 import ShareAssignmentModal from '@/components/assignments/ShareAssignmentModal'
@@ -29,6 +31,7 @@ export default function JobPipelineClient({ job, applications, interviewers, all
   const [showAddCandidate, setShowAddCandidate] = useState(false)
   const [showEditJob, setShowEditJob] = useState(false)
   const [scheduleFor, setScheduleFor] = useState<Application | null>(null)
+  const [rejecting, setRejecting] = useState<Application | null>(null)
   const [shareAssignmentFor, setShareAssignmentFor] = useState<Application | null>(null)
   const [activeStage, setActiveStage] = useState<string>(() => {
     // Open on the first stage that has someone in it.
@@ -76,18 +79,22 @@ export default function JobPipelineClient({ job, applications, interviewers, all
     return groups
   }
 
-  async function moveStage(appId: string, newStage: string) {
+  async function moveStage(appId: string, newStage: string, rejection?: { rejected_from_stage: string; rejection_reason: string }) {
     const app = apps.find((a) => a.id === appId)
     if (!app || app.stage === newStage) return
+    if (newStage === 'rejected' && !rejection) return setRejecting(app)
     setApps((prev) => prev.map((a) => a.id === appId ? { ...a, stage: newStage as PipelineStage } : a))
     // Follow the candidate, so the Create offer button is right there
     if (newStage === 'offer') setActiveStage('offer')
     const res = await fetch(`/api/applications/${appId}/stage`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ stage: newStage }),
+      body: JSON.stringify({ stage: newStage, ...rejection }),
     })
-    if (!res.ok) {
+    if (res.ok) {
+      const saved = await res.json()
+      setApps((prev) => prev.map((a) => a.id === appId ? { ...a, rejected_from_name: saved.rejected_from_name, rejection_reason: saved.rejection_reason } : a))
+    } else {
       setApps((prev) => prev.map((a) => a.id === appId ? { ...a, stage: app.stage } : a))
       if (newStage === 'offer') setActiveStage(activeStage)
     }
@@ -181,6 +188,16 @@ export default function JobPipelineClient({ job, applications, interviewers, all
         </div>
       </div>
 
+      {rejecting && (
+        <RejectModal
+          name={rejecting.candidate?.name ?? 'candidate'}
+          stage={rejecting.stage}
+          stages={allColumnKeys.filter((k) => !['hired', 'rejected'].includes(k)).map((k) => ({ value: k, label: stageMap[k]?.label ?? k }))}
+          onClose={() => setRejecting(null)}
+          onReject={(rejected_from_stage, rejection_reason) => { setRejecting(null); moveStage(rejecting.id, 'rejected', { rejected_from_stage, rejection_reason }) }}
+        />
+      )}
+
       {/* Table */}
       <div className="flex-1 overflow-auto">
         {activeApps.length === 0 ? (
@@ -196,6 +213,9 @@ export default function JobPipelineClient({ job, applications, interviewers, all
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Name</th>
                 {activeStage === 'offer' && (
                   <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Offer</th>
+                )}
+                {activeStage === 'rejected' && (
+                  <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Rejected from</th>
                 )}
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Email</th>
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Phone</th>
@@ -242,13 +262,19 @@ export default function JobPipelineClient({ job, applications, interviewers, all
                         <OfferButton applicationId={app.id} offers={app.offers} canCreate={canEditPipeline} />
                       </td>
                     )}
+                    {activeStage === 'rejected' && (
+                      <td className="px-4 py-3 text-xs text-gray-300">
+                        {app.rejected_from_name ?? 'Not recorded'}
+                        {app.rejection_reason && <span className="block text-gray-500">{app.rejection_reason}</span>}
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-gray-400 text-xs">
                       {candidate.email || <span className="text-gray-700">—</span>}
                     </td>
                     <td className="px-4 py-3 text-gray-400 text-xs">
                       {candidate.phone || <span className="text-gray-700">—</span>}
                     </td>
-                    <LastInterview interviews={app.interviews} />
+                    <LastInterview app={app} />
                     <td className="px-5 py-3">
                       <div className="flex items-center justify-end gap-1">
                         {isAssignmentCol && canEditPipeline && (
@@ -379,11 +405,19 @@ export default function JobPipelineClient({ job, applications, interviewers, all
   )
 }
 
-function LastInterview({ interviews }: { interviews?: { scheduled_at: string; status: string }[] }) {
-  const latest = (interviews ?? []).filter((i) => i.status !== 'cancelled').map((i) => i.scheduled_at).sort((a, b) => Date.parse(a) - Date.parse(b)).pop()
+type PipelineInterview = Omit<InterviewLite, 'feedback' | 'application'> & { feedback?: { is_submitted: boolean; by: { email: string } | null }[] }
+
+function LastInterview({ app }: { app: Application }) {
+  const [now] = useState(() => new Date())
+  const interviews = (app.interviews ?? []) as unknown as PipelineInterview[]
+  const latest = interviews.filter((i) => i.status !== 'cancelled').map((i) => i.scheduled_at).sort((a, b) => Date.parse(a) - Date.parse(b)).pop()
+  const due = feedbackDue(interviews.map((i) => ({
+    ...i, application: { status: app.status }, feedback: (i.feedback ?? []).map((f) => ({ is_submitted: f.is_submitted, email: f.by?.email ?? null })),
+  })), now).length
   return (
     <td className="px-4 py-3 text-xs text-gray-400">
       {latest ? <span title={timeAgo(latest)}>{new Date(latest).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}</span> : <span className="text-gray-700">None yet</span>}
+      {due > 0 && <Link href={`/jobs/${app.job_id}/candidates/${app.id}`} className="block text-amber-400 hover:underline">Feedback due{due > 1 ? ` (${due})` : ''}</Link>}
     </td>
   )
 }

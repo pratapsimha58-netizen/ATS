@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 
 interface Unsure { email: string; name: string; title: string; start: string }
-interface Result { added: number; interviews: number; moved: number; rescheduled: number; cancelled: number; unsure: Unsure[]; problems: string[] }
+interface Result { added: number; interviews: number; moved: number; rescheduled: number; cancelled: number; unsure: Unsure[]; waiting?: number; problems: string[] }
 interface Props { jobs: { id: string; title: string; location?: string | null }[] }
 
 const send = async (body: object) => {
@@ -50,10 +50,11 @@ export function CalendarSync({ jobs }: Props) {
           {result && (
             <>
               <p>
-                {result.added} new candidate{result.added === 1 ? '' : 's'}, {result.interviews} new interview{result.interviews === 1 ? '' : 's'}, {result.moved} moved forward
+                Across all jobs: {result.added} new candidate{result.added === 1 ? '' : 's'}, {result.interviews} new interview{result.interviews === 1 ? '' : 's'}, {result.moved} moved forward
                 {result.rescheduled > 0 && `, ${result.rescheduled} rescheduled`}{result.cancelled > 0 && `, ${result.cancelled} cancelled`}.
               </p>
               {result.problems.map((p) => <p key={p} className="text-amber-400">{p}</p>)}
+              {!!result.waiting && <p className="text-gray-400">{result.waiting} {result.waiting === 1 ? 'person needs' : 'people need'} an admin to choose their job.</p>}
               {result.unsure.length > 0 && (
                 <div>
                   <h3 className="font-medium text-white mb-2">Which job are these for?</h3>

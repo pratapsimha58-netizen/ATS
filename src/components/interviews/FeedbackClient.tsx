@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { getInitials, formatDateTime } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { inIndia } from '@/lib/feedback'
 import Link from 'next/link'
 import { ChevronLeft, Lock } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -36,6 +37,7 @@ interface Props {
 export default function FeedbackClient({ interview, myFeedback, allFeedback, currentUserId }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
   const [scores, setScores] = useState<Record<string, number>>(
     myFeedback?.scorecard as Record<string, number> ?? Object.fromEntries(SCORECARD_DIMENSIONS.map((d) => [d, 0]))
   )
@@ -49,12 +51,14 @@ export default function FeedbackClient({ interview, myFeedback, allFeedback, cur
   async function submit() {
     if (!verdict) return
     setLoading(true)
-    await fetch(`/api/interviews/${interview.id}/feedback`, {
+    setError('')
+    const res = await fetch(`/api/interviews/${interview.id}/feedback`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ scorecard: scores, overall_verdict: verdict, notes }),
     })
     setLoading(false)
+    if (!res.ok) return setError('Your feedback was not saved. Try again.')
     router.refresh()
   }
 
@@ -74,7 +78,7 @@ export default function FeedbackClient({ interview, myFeedback, allFeedback, cur
         {/* Interview info */}
         <Card>
           <CardContent className="p-4 flex items-center gap-4 text-sm text-gray-400">
-            <span>{interview.type?.replace('_', ' ')}</span>
+            <span>{interview.round_name ?? interview.type?.replace('_', ' ')}</span>
             <span>·</span>
             <span>{formatDateTime(interview.scheduled_at)}</span>
             <span>·</span>
@@ -150,6 +154,7 @@ export default function FeedbackClient({ interview, myFeedback, allFeedback, cur
               </CardContent>
             </Card>
 
+            {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
             <Button onClick={submit} loading={loading} disabled={!verdict} className="w-full" size="lg">
               Submit Feedback
             </Button>
@@ -182,6 +187,7 @@ export default function FeedbackClient({ interview, myFeedback, allFeedback, cur
                         </span>
                       )}
                     </div>
+                    <p className="text-xs text-gray-500 mb-1">Received {fb.submitted_at ? inIndia(fb.submitted_at) : ''}</p>
                     {fb.notes && <p className="text-sm text-gray-400 whitespace-pre-line">{fb.notes}</p>}
                   </CardContent>
                 </Card>

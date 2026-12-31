@@ -20,6 +20,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   if (!existing) return NextResponse.json({ error: 'Interview not found' }, { status: 404 })
 
+  // It never took place. No email goes out, and it stops asking for feedback.
+  if (body.status === 'cancelled') {
+    const { data: done, error } = await supabase.from('interviews').update({ status: 'cancelled' }).eq('id', id).select('id')
+    if (error || !done?.length) return NextResponse.json({ error: 'Could not be saved' }, { status: error ? 500 : 403 })
+    return NextResponse.json({ ok: true })
+  }
+
   const updates: Record<string, unknown> = { status: 'rescheduled' }
   if (scheduled_at)  updates.scheduled_at  = scheduled_at
   if (duration_min)  updates.duration_min  = Number(duration_min)
