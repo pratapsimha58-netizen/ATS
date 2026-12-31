@@ -28,6 +28,7 @@ export async function POST(request: Request) {
     email,
     name: email.split('@')[0],
     role,
+    is_active: true,
   }, { onConflict: 'id' })
 
   return NextResponse.json({ ok: true })

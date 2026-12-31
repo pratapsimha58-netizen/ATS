@@ -12,6 +12,7 @@ import { Select } from '@/components/ui/select'
 import { formatDate, getInitials } from '@/lib/utils'
 import { Plus, Briefcase, MapPin, Users, ExternalLink } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { CalendarSync } from './CalendarSync'
 
 interface Props {
   jobs: (Job & { application_count?: { count: number }[] })[]
@@ -76,9 +77,12 @@ export default function JobsClient({ jobs, role, recruiters, hiringManagers }: P
           <p className="text-gray-400 text-sm mt-0.5">{filtered.length} opening{filtered.length !== 1 ? 's' : ''}</p>
         </div>
         {(role === 'admin' || role === 'recruiter') && (
-          <Button onClick={() => setShowCreate(true)}>
-            <Plus size={16} /> New Job
-          </Button>
+          <div className="flex gap-2">
+            <CalendarSync jobs={jobs.filter((j) => j.status === 'active')} />
+            <Button onClick={() => setShowCreate(true)}>
+              <Plus size={16} /> New Job
+            </Button>
+          </div>
         )}
       </div>
 

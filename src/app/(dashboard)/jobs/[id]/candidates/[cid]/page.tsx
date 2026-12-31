@@ -5,6 +5,7 @@ import { ChevronLeft, Mail, Phone, ExternalLink, Briefcase, GraduationCap, Zap, 
 import { Badge } from '@/components/ui/badge'
 import { PIPELINE_STAGES } from '@/types'
 import { formatDate } from '@/lib/utils'
+import GooglePanel from '@/components/candidates/GooglePanel'
 import RescheduleButton from '@/components/interviews/RescheduleButton'
 
 interface ParsedProfile {
@@ -31,6 +32,10 @@ export default async function CandidateProfilePage({
     .single()
 
   if (!app) notFound()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  const { data: profile } = await supabase.from('users').select('role').eq('id', user!.id).single()
+  const canOffer = app.stage === 'offer' && ['admin', 'recruiter'].includes(profile?.role ?? '')
 
   const c = app.candidate as {
     id: string
@@ -78,6 +83,11 @@ export default async function CandidateProfilePage({
           <div className="flex flex-col items-end gap-2">
             <Badge variant="info">{stageMeta?.label ?? app.stage}</Badge>
             <span className="text-xs text-gray-600">Applied {formatDate(app.applied_at)}</span>
+            {canOffer && (
+              <Link href={`/offers/new?application=${app.id}`} className="px-3 py-1.5 rounded-lg text-sm font-medium text-white bg-[var(--accent)] hover:bg-[var(--accent-hover)]">
+                Create or open offer
+              </Link>
+            )}
           </div>
         </div>
 
@@ -107,6 +117,8 @@ export default async function CandidateProfilePage({
       </div>
 
       <div className="space-y-4">
+        <GooglePanel applicationId={app.id} />
+
         {parsed.summary && (
           <Section title="Summary">
             <p className="text-sm text-gray-400 leading-relaxed">{parsed.summary}</p>

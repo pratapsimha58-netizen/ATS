@@ -12,6 +12,8 @@ import {
   Calendar,
   Users,
   LogOut,
+  FileText,
+  ShieldCheck,
 } from 'lucide-react'
 import ThemeSwitcher from '@/components/ThemeSwitcher'
 
@@ -76,6 +78,12 @@ export default function Sidebar({ user }: { user: User }) {
       roles: ['admin', 'recruiter', 'hiring_manager', 'interviewer'],
     },
     {
+      href: '/offers',
+      label: 'Offers',
+      icon: <FileText size={16} />,
+      roles: ['admin', 'recruiter', 'hiring_manager'],
+    },
+    {
       href: '/actions',
       label: 'Actions',
       icon: <Bell size={16} />,
@@ -85,6 +93,12 @@ export default function Sidebar({ user }: { user: User }) {
       href: '/settings/users',
       label: 'Team',
       icon: <Users size={16} />,
+      roles: ['admin'],
+    },
+    {
+      href: '/settings/offers',
+      label: 'Offer approval',
+      icon: <ShieldCheck size={16} />,
       roles: ['admin'],
     },
   ]

@@ -98,6 +98,7 @@ export interface Application {
   job?: Job
   interviews?: Interview[]
   latest_feedback?: Feedback[]
+  offers?: { id: string; status: OfferStatus }[]
 }
 
 export interface Interview {

@@ -25,7 +25,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       *,
       candidate:candidates(*),
       job:jobs(id, title, location),
-      interviews(id, scheduled_at, status, type)
+      interviews(id, scheduled_at, status, type),
+      offers(id, status)
     `)
     .eq('job_id', id)
     .order('stage_updated_at', { ascending: false })

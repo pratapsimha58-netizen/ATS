@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 
+const MESSAGE = 'At least one of these candidates has an offer, so nobody was removed. Move them to Rejected instead.'
+
 export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -13,6 +15,13 @@ export async function POST(request: Request) {
 
   const { ids } = await request.json() as { ids: string[] }
   if (!ids?.length) return NextResponse.json({ error: 'No IDs provided' }, { status: 400 })
+
+  // Deleting the candidate would delete the offer with them
+  const { data: offers, error: offerError } = await supabase.from('offers').select('id').in('application_id', ids).limit(1)
+  if (offerError) return NextResponse.json({ error: 'Could not check for offers. Try again.' }, { status: 500 })
+  if (offers.length) {
+    return NextResponse.json({ error: MESSAGE }, { status: 409 })
+  }
 
   const { error } = await supabase.from('applications').delete().in('id', ids)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })

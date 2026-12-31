@@ -15,10 +15,10 @@ export async function GET(request: Request) {
       if (user) {
         const { data: profile } = await supabase
           .from('users')
-          .select('id')
+          .select('is_active')
           .eq('id', user.id)
           .single()
-        if (!profile) {
+        if (!profile?.is_active) {
           await supabase.auth.signOut()
           return NextResponse.redirect(`${origin}/login?error=unauthorized`)
         }

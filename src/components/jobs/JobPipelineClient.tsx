@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation'
 import AddCandidateModal from '@/components/candidates/AddCandidateModal'
 import ScheduleInterviewModal from '@/components/interviews/ScheduleInterviewModal'
 import EditJobModal from '@/components/jobs/EditJobModal'
+import OfferButton from '@/components/offers/OfferButton'
 import ShareAssignmentModal from '@/components/assignments/ShareAssignmentModal'
 
 interface Props {
@@ -29,7 +30,11 @@ export default function JobPipelineClient({ job, applications, interviewers, all
   const [showEditJob, setShowEditJob] = useState(false)
   const [scheduleFor, setScheduleFor] = useState<Application | null>(null)
   const [shareAssignmentFor, setShareAssignmentFor] = useState<Application | null>(null)
-  const [activeStage, setActiveStage] = useState<string>('applied')
+  const [activeStage, setActiveStage] = useState<string>(() => {
+    // Open on the first stage that has someone in it.
+    const keys = ['applied', ...(job.rounds ?? []).map((r) => r.id), 'offer', 'hired', 'rejected']
+    return keys.find((k) => applications.some((a) => a.stage === k)) ?? 'applied'
+  })
 
   const canEditPipeline = currentUser.role === 'admin' || currentUser.role === 'recruiter'
 
@@ -75,17 +80,28 @@ export default function JobPipelineClient({ job, applications, interviewers, all
     const app = apps.find((a) => a.id === appId)
     if (!app || app.stage === newStage) return
     setApps((prev) => prev.map((a) => a.id === appId ? { ...a, stage: newStage as PipelineStage } : a))
+    // Follow the candidate, so the Create offer button is right there
+    if (newStage === 'offer') setActiveStage('offer')
     const res = await fetch(`/api/applications/${appId}/stage`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ stage: newStage }),
     })
-    if (!res.ok) setApps((prev) => prev.map((a) => a.id === appId ? { ...a, stage: app.stage } : a))
+    if (!res.ok) {
+      setApps((prev) => prev.map((a) => a.id === appId ? { ...a, stage: app.stage } : a))
+      if (newStage === 'offer') setActiveStage(activeStage)
+    }
   }
 
   async function deleteApplication(appId: string) {
+    const before = apps
     setApps((prev) => prev.filter((a) => a.id !== appId))
-    await fetch(`/api/applications/${appId}`, { method: 'DELETE' })
+    const res = await fetch(`/api/applications/${appId}`, { method: 'DELETE' }).catch(() => null)
+    if (!res?.ok) {
+      setApps(before)
+      const data = await res?.json().catch(() => null)
+      alert(data?.error ?? 'The candidate could not be removed. Try again.')
+    }
   }
 
   function onCandidateAdded(newApp: Application) {
@@ -178,9 +194,12 @@ export default function JobPipelineClient({ job, applications, interviewers, all
               <tr className="border-b border-gray-800 bg-gray-900/50">
                 <th className="text-left px-5 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide w-8">#</th>
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Name</th>
+                {activeStage === 'offer' && (
+                  <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Offer</th>
+                )}
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Email</th>
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Phone</th>
-                <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Added</th>
+                <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Last interview</th>
                 <th className="text-right px-5 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Actions</th>
               </tr>
             </thead>
@@ -218,15 +237,18 @@ export default function JobPipelineClient({ job, applications, interviewers, all
                         </div>
                       </div>
                     </td>
+                    {activeStage === 'offer' && (
+                      <td className="px-4 py-3">
+                        <OfferButton applicationId={app.id} offers={app.offers} canCreate={canEditPipeline} />
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-gray-400 text-xs">
                       {candidate.email || <span className="text-gray-700">—</span>}
                     </td>
                     <td className="px-4 py-3 text-gray-400 text-xs">
                       {candidate.phone || <span className="text-gray-700">—</span>}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-600">
-                      {timeAgo(app.applied_at)}
-                    </td>
+                    <LastInterview interviews={app.interviews} />
                     <td className="px-5 py-3">
                       <div className="flex items-center justify-end gap-1">
                         {isAssignmentCol && canEditPipeline && (
@@ -256,6 +278,19 @@ export default function JobPipelineClient({ job, applications, interviewers, all
                             {nextStageLabel} <ChevronRight size={11} />
                           </button>
                         )}
+                        {canEditPipeline && (
+                          <select
+                            value=""
+                            onChange={(e) => moveStage(app.id, e.target.value)}
+                            aria-label={`Move ${candidate.name} to another stage`}
+                            className="bg-gray-800 border border-gray-700 rounded-md px-2 py-1 text-[11px] text-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          >
+                            <option value="" disabled>Move to…</option>
+                            {allColumnKeys.filter((k) => k !== activeStage).map((k) => (
+                              <option key={k} value={k}>{stageMap[k]?.label ?? k}</option>
+                            ))}
+                          </select>
+                        )}
                         <Link
                           href={`/jobs/${app.job_id}/candidates/${app.id}`}
                           className="p-1.5 rounded-md hover:bg-gray-700 text-gray-500 hover:text-gray-300 transition-colors"
@@ -264,15 +299,18 @@ export default function JobPipelineClient({ job, applications, interviewers, all
                           <MessageSquare size={13} />
                         </Link>
                         {canEditPipeline && (
+                          <span title={app.offers?.length ? 'Has an offer, so can’t be removed. Move to Rejected instead.' : 'Remove from pipeline'}>
                           <button
                             onClick={() => {
                               if (confirm(`Remove ${candidate.name} from this job?`)) deleteApplication(app.id)
                             }}
-                            className="p-1.5 rounded-md hover:bg-red-900/40 text-gray-500 hover:text-red-400 transition-colors"
-                            title="Remove from pipeline"
+                            disabled={!!app.offers?.length}
+                            className="p-1.5 rounded-md hover:bg-red-900/40 text-gray-500 hover:text-red-400 transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                            aria-label="Remove from pipeline"
                           >
                             <Trash2 size={13} />
                           </button>
+                          </span>
                         )}
                       </div>
                     </td>
@@ -338,5 +376,14 @@ export default function JobPipelineClient({ job, applications, interviewers, all
         />
       )}
     </div>
+  )
+}
+
+function LastInterview({ interviews }: { interviews?: { scheduled_at: string; status: string }[] }) {
+  const latest = (interviews ?? []).filter((i) => i.status !== 'cancelled').map((i) => i.scheduled_at).sort((a, b) => Date.parse(a) - Date.parse(b)).pop()
+  return (
+    <td className="px-4 py-3 text-xs text-gray-400">
+      {latest ? <span title={timeAgo(latest)}>{new Date(latest).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}</span> : <span className="text-gray-700">None yet</span>}
+    </td>
   )
 }

@@ -22,8 +22,6 @@ export default async function JobsPage() {
     `)
     .order('created_at', { ascending: false })
 
-  if (profile.role === 'recruiter') query.eq('recruiter_id', user!.id)
-
   const { data: jobs } = await query
 
   const recruiters = profile.role === 'admin'

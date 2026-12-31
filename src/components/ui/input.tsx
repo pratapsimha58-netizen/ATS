@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { forwardRef } from 'react'
+import { forwardRef, useId } from 'react'
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string
@@ -8,9 +8,11 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ label, error, className, ...props }, ref) => {
+    const autoId = useId()
+    const id = props.id ?? autoId
     return (
       <div className="space-y-1.5">
-        {label && <label className="block text-xs font-medium text-gray-400">{label}</label>}
+        {label && <label htmlFor={id} className="block text-xs font-medium text-gray-400">{label}</label>}
         <input
           ref={ref}
           className={cn(
@@ -21,6 +23,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             className
           )}
           {...props}
+          id={id}
         />
         {error && <p className="text-xs text-red-400">{error}</p>}
       </div>

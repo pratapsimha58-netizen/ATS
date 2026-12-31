@@ -194,31 +194,3 @@ export async function sendAssignmentEmail(opts: {
     opts.recipients.map((to) => transporter.sendMail({ from: FROM, to, subject, html }))
   )
 }
-
-// ── Offer email ───────────────────────────────────────────────────────────────
-
-export async function sendOfferEmail(opts: {
-  candidateName: string
-  candidateEmail: string
-  jobTitle: string
-  offerContent: string
-  offerId: string
-}) {
-  await transporter.sendMail({
-    from: FROM,
-    to: opts.candidateEmail,
-    subject: `Your Offer Letter — ${opts.jobTitle}`,
-    html: `
-<div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#1a1a1a">
-  <div style="background:#4f46e5;padding:24px 32px;border-radius:8px 8px 0 0">
-    <h2 style="margin:0;color:#fff;font-size:18px">Offer Letter</h2>
-  </div>
-  <div style="padding:24px 32px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 8px 8px">
-    <p>Dear ${opts.candidateName},</p>
-    <p>We are pleased to extend you an offer for the position of <strong>${opts.jobTitle}</strong>.</p>
-    <div style="background:#f9fafb;padding:16px;border-radius:6px;margin:16px 0;white-space:pre-wrap;font-size:14px">${opts.offerContent}</div>
-    <p style="font-size:13px;color:#6b7280">Please review the offer and respond at your earliest convenience.</p>
-  </div>
-</div>`,
-  })
-}

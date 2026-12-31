@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { forwardRef } from 'react'
+import { forwardRef, useId } from 'react'
 
 interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   label?: string
@@ -10,9 +10,11 @@ interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
   ({ label, error, options, placeholder, className, ...props }, ref) => {
+    const autoId = useId()
+    const id = props.id ?? autoId
     return (
       <div className="space-y-1.5">
-        {label && <label className="block text-xs font-medium text-gray-400">{label}</label>}
+        {label && <label htmlFor={id} className="block text-xs font-medium text-gray-400">{label}</label>}
         <select
           ref={ref}
           className={cn(
@@ -23,6 +25,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             className
           )}
           {...props}
+          id={id}
         >
           {placeholder && <option value="">{placeholder}</option>}
           {options.map((opt) => (

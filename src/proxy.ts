@@ -29,7 +29,7 @@ export async function proxy(request: NextRequest) {
 
   // Public routes
   if (pathname.startsWith('/login') || pathname.startsWith('/api/auth')) {
-    if (user && pathname === '/login') {
+    if (user && pathname === '/login' && !request.nextUrl.searchParams.has('error')) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
     }
     return supabaseResponse
@@ -53,11 +53,16 @@ export async function proxy(request: NextRequest) {
   if (user) {
     const { data: profile } = await supabase
       .from('users')
-      .select('role')
+      .select('role, is_active')
       .eq('id', user.id)
       .single()
 
-    const role = profile?.role
+    // Signed in, but not invited or since deactivated
+    if (!profile?.is_active) {
+      return NextResponse.redirect(new URL('/login?error=unauthorized', request.url))
+    }
+
+    const role = profile.role
 
     // Admin-only routes
     if (pathname.startsWith('/actions') || pathname.startsWith('/settings')) {

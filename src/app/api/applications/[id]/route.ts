@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 
+const MESSAGE = 'This candidate has an offer, so they can’t be removed. Move them to Rejected instead.'
+
 export async function DELETE(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
@@ -10,6 +12,13 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ id: str
   const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single()
   if (!['admin', 'recruiter'].includes(profile?.role ?? '')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  // Deleting the candidate would delete the offer with them
+  const { data: offers, error: offerError } = await supabase.from('offers').select('id').eq('application_id', id).limit(1)
+  if (offerError) return NextResponse.json({ error: 'Could not check for offers. Try again.' }, { status: 500 })
+  if (offers.length) {
+    return NextResponse.json({ error: MESSAGE }, { status: 409 })
   }
 
   const { data: app } = await supabase.from('applications').select('job_id, candidate_id').eq('id', id).single()
